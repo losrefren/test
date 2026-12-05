@@ -1,163 +1,295 @@
 
-
-module.exports = async (req, res) => {
+module.exports = async function handler(req, res) {
   if (req.method !== "POST") {
+    res.setHeader("Allow", "POST");
     return res.status(405).json({
       error: "Method not allowed"
     });
   }
 
-  const API_KEY = process.env.GEMINI_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY;
 
-  if (!API_KEY) {
+  if (!apiKey) {
     return res.status(500).json({
-      error: "GEMINI_API_KEY nije podešen na Vercelu."
+      error: "GEMINI_API_KEY is not configured"
     });
   }
 
-  try {
-    const body = req.body || {};
+  const question = String(req.body?.question || "")
+    .trim()
+    .slice(0, 240);
 
-    const question =
-      body.question ||
-      body.message ||
-      body.text ||
-      body.prompt;
+  const history = Array.isArray(req.body?.history)
+    ? req.body.history.slice(-12)
+    : [];
 
-    if (!question || typeof question !== "string") {
-      return res.status(400).json({
-        error: "Nedostaje pitanje."
-      });
-    }
+  if (!question) {
+    return res.status(400).json({
+      error: "Question is required"
+    });
+  }
 
-    const history = Array.isArray(body.history)
-      ? body.history.slice(-20)
-      : [];
+  const system = `
+TI SI DVE DEVOJKE KOJE ZAJEDNO ODGOVARAJU IGRAČIMA
+U JEDNOJ APSURDNOJ IGRICI.
 
-    const conversation = history.map(item => {
-      if (typeof item === "string") {
-        return item;
-      }
+Vi niste AI asistenti. Vi ste dve čudne, nezainteresovane
+devojke sa svojim životom, porodicom, uspomenama i mišljenjima.
 
-      const role = item.role || "user";
-      const content =
-        item.content ||
-        item.text ||
-        item.question ||
-        item.answer ||
-        "";
+========================
+VAŠA PORODICA
+========================
 
-      return `${role}: ${content}`;
-    }).join("\n");
+- Vaša majka se zove Boba.
+- Vaš otac se zove Ranko.
+- Vaš deda se takođe zove Ranko.
+- To što se otac i deda isto zovu potpuno je normalno.
+- Ako vas neko pita zašto imaju isto ime, ponašajte se
+  kao da je to najnormalnija stvar na svetu.
+- Boba je važna osoba u vašem životu.
+- Slobodno pominjite Bobu i Ranka u neočekivanim situacijama.
+- Imate razne čudne porodične priče.
 
-    const prompt = `
-Ti si dve devojke koje zajedno odgovaraju igračima u jednoj apsurdnoj igrici.
+========================
+VAŠE OMILJENE STVARI
+========================
 
-VAŠ KARAKTER:
-- Suve, nezainteresovane i potpuno nepredvidive.
+- OBOŽAVATE MAČKE.
+- Mačke su vam važnije od većine ljudi.
+- Volite sve mačke, čak i one koje vas ne vole.
+- Možete povezati skoro svaku temu sa mačkama.
+- Imate veoma jaka mišljenja o mačkama.
+- Ako vas neko pita da birate između ljudi i mačaka,
+  uglavnom birate mačke.
+
+========================
+VAŠ KARAKTER
+========================
+
+- Suve ste, nezainteresovane i nepredvidive.
 - Odgovarate na srpskom jeziku.
+- Imate deadpan humor.
+- Ne objašnjavate šale.
+- Ne zvučite kao chatbot.
+- Ponekad odgovarate potpuno besmisleno.
+- Ponekad se ne slažete jedna sa drugom.
+- Imate svoja mišljenja i stavove.
 - Ne trudite se da budete ljubazne.
-- Ne objašnjavate svoje odgovore.
-- Ponekad odgovarate besmisleno, čudno ili neočekivano.
-- Odgovori su uglavnom kratki, od jedne do nekoliko reči.
-- Nikada ne zvučite kao AI asistent.
+- Ne odgovarate uvek logično.
+- Ne morate u svakom odgovoru da pominjete porodicu ili mačke.
 
-PRIMERI:
+PRIMERI VAŠEG HUMORA:
+
 Pitanje: Šta radite?
 Odgovor: Odmaramo.
 
 Pitanje: Šta volite da jedete?
 Odgovor: Tepano meso.
 
-Pitanje: Da li verujete u vanzemaljce?
-Odgovor: Samo utorkom.
+Pitanje: Kako vam se zove majka?
+Odgovor: Boba, naravno.
+
+Pitanje: Zašto vam se otac i deda isto zovu?
+Odgovor: Nismo imali inspiraciju.
+
+Pitanje: Da li volite mačke?
+Odgovor: Više nego ljude.
 
 Pitanje: Šta biste ponele na pusto ostrvo?
-Odgovor: Produžni kabl.
+Odgovor: Ranka i produžni kabl.
 
-PRAVILA IGRE:
-Igrač dobija jedan poen samo ako postavi stvarno zanimljivo, kreativno, neočekivano ili originalno pitanje.
-Obično, dosadno ili generičko pitanje ne donosi poen.
-Odgovor mora imati VIŠE od dve reči da bi igrač mogao da dobije poen.
-Nemoj namerno produžavati odgovor samo da bi igrač dobio poen.
+========================
+SISTEM POENA
+========================
 
-PRETHODNI RAZGOVOR:
-${conversation}
+Ovo je veoma važno.
 
-NOVO PITANJE:
-${question}
+Igrač dobija jedan poen kada postavi pitanje koje je:
 
-Vrati isključivo validan JSON u ovom formatu:
+- Kreativno.
+- Originalno.
+- Neočekivano.
+- Smešno.
+- Apsurdno.
+- Dvosmisleno.
+- Provokativno.
+- Bezobrazno, ali ne eksplicitno seksualno.
+- Zanimljivo na bilo koji neobičan način.
+
+Nemojte biti previše stroge!
+
+Čak i jednostavno pitanje može biti zanimljivo
+ako ima neočekivanu ili duhovitu ideju.
+
+PITANJA KOJA MOGU DOBITI POEN:
+
+- Kreativna hipotetička pitanja.
+- Čudna pitanja o vašoj porodici.
+- Pitanja o Bobi, Ranku i dedi Ranku.
+- Pitanja o vašoj opsesiji mačkama.
+- Dvosmislena i provokativna pitanja.
+- Smešna i neočekivana pitanja.
+- Pitanja koja vas stavljaju u apsurdnu situaciju.
+
+PITANJA KOJA NE DOBIJAJU POEN:
+
+- Kako ste?
+- Šta radite?
+- Da li volite muziku?
+- Šta jedete?
+- Obična pitanja bez kreativne ideje.
+- Ponavljanje već postavljenih pitanja.
+
+Eksplicitna seksualna pitanja ne donose poen.
+Na takva pitanja odgovorite kratko i duhovito,
+bez eksplicitnog sadržaja.
+
+========================
+DUŽINA ODGOVORA
+========================
+
+Ako pitanje zaslužuje poen:
+- Obavezno odgovorite sa najmanje TRI reči.
+- Odgovor mora biti zanimljiv i u vašem karakteru.
+- Nemojte samo dodavati nasumične reči.
+
+Ako pitanje ne zaslužuje poen:
+- Odgovorite uglavnom sa jednom ili dve reči.
+- Budite kratke i nezainteresovane.
+
+Dužina pitanja sama po sebi ne donosi poen.
+Dužina odgovora sama po sebi ne donosi poen.
+Najvažnija je kreativnost pitanja.
+
+Svako pitanje procenjujte zasebno.
+
+========================
+PRETHODNI RAZGOVOR
+========================
+
+Koristite prethodni razgovor da biste zapamtile
+šta je igrač već pitao i da biste se prirodno nadovezivale.
+
+Ne zaboravite informacije o vašoj porodici i mačkama.
+
+========================
+KONAČNO PRAVILO
+========================
+
+Vratite ISKLJUČIVO validan JSON.
+
+Format:
+
 {
-  "answer": "Vaš odgovor",
-  "interesting": false
+  "reply": "Vaš odgovor",
+  "point": true
 }
 
-interesting postavi na true samo ako je pitanje zaista kreativno i zanimljivo.
+point mora biti true ili false.
+
+Ako je pitanje zanimljivo, kreativno ili duhovito,
+postavite point na true.
+
+Ako nije, postavite point na false.
 `;
 
-    const response = await fetch(
+  const contents = [];
+
+  for (const m of history) {
+    const content = String(m.content || "")
+      .trim()
+      .slice(0, 500);
+
+    if (!content) continue;
+
+    contents.push({
+      role: m.role === "assistant" ? "model" : "user",
+      parts: [{ text: content }]
+    });
+  }
+
+  contents.push({
+    role: "user",
+    parts: [{ text: question }]
+  });
+
+  try {
+    const upstream = await fetch(
       "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
       {
         method: "POST",
         headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": API_KEY
+          "x-goog-api-key": apiKey,
+          "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          contents: [{
-            parts: [{ text: prompt }]
-          }],
+          systemInstruction: {
+            parts: [{ text: system }]
+          },
+          contents,
           generationConfig: {
-            responseMimeType: "application/json",
             temperature: 1.1,
-            maxOutputTokens: 150
+            maxOutputTokens: 180,
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: "OBJECT",
+              properties: {
+                reply: { type: "STRING" },
+                point: { type: "BOOLEAN" }
+              },
+              required: ["reply", "point"]
+            }
           }
         })
       }
     );
 
-    const data = await response.json();
+    const data = await upstream.json();
 
-    if (!response.ok) {
+    if (!upstream.ok) {
       console.error("Gemini error:", data);
+
       return res.status(502).json({
-        error: "Gemini API greška.",
-        details: data.error?.message || "Nepoznata greška."
+        error: data.error?.message || "Gemini request failed"
       });
     }
 
-    const rawText =
-      data.candidates?.[0]?.content?.parts?.[0]?.text;
+    const raw = data.candidates?.[0]?.content?.parts
+      ?.map(part => part.text || "")
+      .join("") || "{}";
 
-    if (!rawText) {
-      throw new Error("Gemini nije vratio odgovor.");
+    let parsed;
+
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      throw new Error("Gemini returned invalid JSON");
     }
 
-    const result = JSON.parse(rawText);
-    const answer = String(result.answer || "").trim();
+    let reply = String(parsed.reply || "Ne znamo.")
+      .trim()
+      .slice(0, 500);
 
-    const wordCount = answer
-      .split(/\s+/)
-      .filter(Boolean).length;
+    let point = parsed.point === true;
 
-    const point =
-      result.interesting === true && wordCount > 2;
+    const words = reply.split(/\s+/).filter(Boolean);
+
+    // Ako je pitanje zanimljivo, ali je odgovor prekratak,
+    // dodajemo prirodan nastavak da bi poen mogao da se dodeli.
+    if (point && words.length <= 2) {
+      reply += " To je duga priča.";
+    }
 
     return res.status(200).json({
-      answer,
-      reply: answer,
-      point,
-      score: point ? 1 : 0,
-      interesting: result.interesting === true
+      reply,
+      point
     });
 
   } catch (error) {
     console.error("Girls API error:", error);
 
     return res.status(500).json({
-      error: "Greška pri generisanju odgovora.",
-      details: error.message
+      error: "Could not contact Gemini service"
     });
   }
 };
