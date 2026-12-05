@@ -212,6 +212,13 @@ body{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
 .msg.r .bub{background:#27402a;--e:var(--lime)}
 .bub small{display:block;font-family:'Press Start 2P',monospace;font-size:8px;color:var(--yellow);margin-bottom:8px}
 .bub canvas.rimg{max-width:100%;height:auto}
+#girlsChat .msg{max-width:94%}
+#girlsChat .bub{font-size:19px;line-height:1.35}
+#girlsInput{min-width:0}
+@media(max-width:520px){
+  #girlsFaces canvas{width:76px!important;height:76px!important}
+  #girlsChat{max-height:42vh!important}
+}
 
 body{background-image:none!important;animation:none!important}
 body::before{content:'';position:fixed;top:0;bottom:0;left:-60px;right:-60px;z-index:-1;pointer-events:none;background-image:repeating-linear-gradient(90deg,transparent 0 56px,rgba(255,255,255,.03) 56px 60px),repeating-linear-gradient(0deg,transparent 0 56px,rgba(255,255,255,.03) 56px 60px);animation:gridmove 4s linear infinite;will-change:transform}
@@ -411,6 +418,7 @@ body>.ticker{margin-bottom:64px!important}
       <button class="mode" data-mode="body">BOGALJIVCI</button>
       <button class="mode" data-mode="null">NULL BIBLIOTEKA <span class="newtag">NEW</span></button>
       <button class="mode" data-mode="boss">ZOKI BOSS FIGHT <span class="newtag">NEW</span></button>
+      <button class="mode" data-mode="girls">DVE DEVOJKE <span class="newtag">NEW</span></button>
     </div>
     <p id="modeDesc" class="desc"></p>
     <div id="cfgBox">
@@ -496,6 +504,28 @@ body>.ticker{margin-bottom:64px!important}
   </section>
   <div id="bossHost" style="display:flex;flex-direction:column;gap:10px"></div>
   <div id="bossWipe"></div>
+</main>
+
+<main id="girlsg" class="screen hide">
+  <section class="card">
+    <div class="topbar">
+      <span class="tag">DVE DEVOJKE</span>
+      <span class="tag hot" id="girlsScore">MOJI POENI: 0</span>
+    </div>
+    <div id="girlsFaces" style="display:flex;justify-content:center;gap:28px;align-items:center;margin:8px 0 18px">
+      <div style="text-align:center"><canvas id="girlFace1" width="32" height="32" style="width:96px;height:96px;background:#2c2446;border:4px solid var(--edge)"></canvas><div class="lbl" style="margin-top:8px">DEVOJKA 1</div></div>
+      <div style="text-align:center"><canvas id="girlFace2" width="32" height="32" style="width:96px;height:96px;background:#2c2446;border:4px solid var(--edge)"></canvas><div class="lbl" style="margin-top:8px">DEVOJKA 2</div></div>
+    </div>
+    <div id="girlsChat" class="chat" aria-live="polite" style="min-height:150px;max-height:48vh;overflow-y:auto;padding:8px 4px">
+      <div class="msg"><div class="bub"><small>DEVOJKE</small>Šta ima?</div></div>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <input id="girlsInput" maxlength="240" placeholder="Postavi im pitanje..." autocomplete="off">
+      <button id="girlsSend" class="big b-lime">PITAJ</button>
+    </div>
+    <p id="girlsStatus" class="desc" style="min-height:24px;margin-bottom:0"></p>
+    <div id="girlsBoard" class="plist" style="margin-top:10px"></div>
+  </section>
 </main>
 
 <div id="quick"></div>
@@ -873,14 +903,14 @@ function countdown(done,face,title){
 }
 function showScreen(name){
   if(name==='home'||name==='lobby') cdStop();
-  ['home','lobby','game','nullg','bossg'].forEach(n=>$(n).classList.toggle('hide',n!==name));
+  ['home','lobby','game','nullg','bossg','girlsg'].forEach(n=>$(n).classList.toggle('hide',n!==name));
   bgPause=false; document.documentElement.classList.remove('calm'); document.documentElement.classList.toggle('bossmode',name==='bossg');
   if(name!=='nullg') closePodium();
   if(name!=='game') $('revealCard').innerHTML='';
   if(name==='lobby'||name==='home') revData=null;
   if(name==='home') $('slotHome').appendChild($('look'));
   else if(name==='lobby') $('slotLobby').appendChild($('look'));
-  $('look').classList.toggle('hide',name==='game'||name==='nullg'||name==='bossg');
+  $('look').classList.toggle('hide',name==='game'||name==='nullg'||name==='bossg'||name==='girlsg');
 }
 function err(msg){ $('err').textContent=msg; }
 function lmsg(msg){ $('lmsg').textContent=msg; }
@@ -917,8 +947,8 @@ function renderLobby(){
   renderCfg();
 }
 function renderCfg(){
-  $('cfgBox').classList.toggle('hide',mode==='null'||mode==='boss');
-  if(mode==='null'||mode==='boss') return;
+  $('cfgBox').classList.toggle('hide',mode==='null'||mode==='boss'||mode==='girls');
+  if(mode==='null'||mode==='boss'||mode==='girls') return;
   $('cfgHint').textContent=mode==='body'?'Runda = pun krug glava + telo + noge. Više rundi = više bića.':'Runda = jedan korak: piši, crtaj, opiši... Više rundi = duži lanac.';
   const rows=[['cfgRounds','rounds',mode==='body'?[1,2,3]:[3,5,7,9],v=>String(v)],['cfgDraw','drawT',[30,45,60,90,120],v=>v+'s'],['cfgText','textT',[20,40,60],v=>v+'s']];
   rows.forEach(([id,key,vals,f])=>{ const el=$(id); el.innerHTML=''; vals.forEach(v=>{ const b=document.createElement('button'); b.className='mode'+(cfg[key]===v?' on':'')+(isHost?'':' locked'); b.textContent=f(v); b.onclick=()=>{ if(!isHost||phase!=='lobby') return; cfg[key]=v; broadcastState(); }; el.appendChild(b); }); });
@@ -999,6 +1029,8 @@ function onHostMsg(m,from){
     if(mode==='boss'&&TURN&&from===TURN.who&&m.n===TURN.n) hostNextTurn();
   } else if(m.t==='bwoke'){
     conns.forEach(c=>{ if(c.open) c.send({t:'bwoke',id:from}); }); showToast('Zoki se probudio!');
+  } else if(m.t==='gq'){
+    if(mode==='girls'&&phase==='play') girlsAsk(from,m.q);
   } else if(m.t==='nq'||m.t==='na'||m.t==='nrot'||m.t==='nnew'||m.t==='nwin'||m.t==='nagain'){
     onNullMsg(from,m);
   }
@@ -1014,6 +1046,7 @@ function replaceId(o,a,b,seen=new Set()){
 }
 function resyncPlayer(pid){
   if(mode==='boss'){ sendTo(pid,{t:'bstart'}); if(TURN) sendTo(pid,hostTurnMsg()); return; }
+  if(mode==='girls'){ sendTo(pid,{t:'gstart'}); sendTo(pid,{t:'gstate',history:girlsHistory,scores:girlsScores}); return; }
   if(mode==='null'||(nGame&&!game)){ if(nGame) nBroadcast(); return; }
   if(!game) return;
   if(game.done){
@@ -1037,6 +1070,7 @@ function startGame(){
   if(!isHost) return;
   if(mode==='null'){ nStartGame(); return; }
   if(mode==='boss'){ phase='play'; conns.forEach(c=>{ if(c.open) c.send({t:'bstart'}); }); handleGuest({t:'bstart'}); return; }
+  if(mode==='girls'){ phase='play'; girlsHistory=[]; girlsSeen=new Set(); girlsScores={}; players.forEach(p=>girlsScores[p.id]=0); girlsBroadcast({t:'gstart'}); return; }
   const need=mode==='body'?3:2;
   if(players.length<need){ lmsg('potrebno je najmanje '+need+' igrača'); return; }
   phase='play';
@@ -1100,6 +1134,125 @@ function restartGame(){
   broadcastState();
   showScreen('lobby');
 }
+
+
+// ---------- AI DEVOJKE ----------
+let girlsHistory=[], girlsSeen=new Set(), girlsScores={}, girlsBusy=false;
+const GIRL_LOOK_1={...DEFLOOK,skin:1,shirt:14,eyes:2,mouth:4,hair:15,hhex:'#f6e7a0'};
+const GIRL_LOOK_2={...DEFLOOK,skin:0,shirt:8,eyes:5,mouth:1,hair:22,hhex:'#7b3fbf'};
+function girlsBroadcast(msg){
+  conns.forEach(c=>{ if(c.open) c.send(msg); });
+  handleGuest(msg);
+}
+function girlsStart(){
+  showScreen('girlsg');
+  girlsHistory=[]; girlsSeen=new Set(); girlsScores={};
+  $('girlsChat').innerHTML='';
+  $('girlsStatus').textContent='Pitajte ih bilo šta.';
+  drawChar($('girlFace1'),GIRL_LOOK_1);
+  drawChar($('girlFace2'),GIRL_LOOK_2);
+  girlsRenderBoard();
+}
+function girlsRestore(m){
+  if(m.history) girlsHistory=m.history;
+  if(m.scores) girlsScores=m.scores;
+  girlsRenderBoard();
+  $('girlsChat').innerHTML='';
+  girlsHistory.forEach(x=>girlsAddMessage(x.who,x.text,x.point));
+}
+function girlsAddMessage(who,text,point=false){
+  const chat=$('girlsChat');
+  const row=document.createElement('div');
+  row.className='msg'+(who==='TI'?' r':'');
+  const bub=document.createElement('div'); bub.className='bub';
+  const small=document.createElement('small'); small.textContent=who==='TI'?'TI':'DEVOJKE';
+  const body=document.createElement('div'); body.textContent=text;
+  bub.append(small,body);
+  if(point){ const tag=document.createElement('small'); tag.textContent='+1 POEN'; tag.style.color='var(--lime)'; tag.style.marginTop='8px'; bub.appendChild(tag); }
+  row.appendChild(bub); chat.appendChild(row); chat.scrollTop=chat.scrollHeight;
+}
+function girlsRenderBoard(){
+  const mine=girlsScores[myId]||0;
+  $('girlsScore').textContent='MOJI POENI: '+mine;
+  const board=$('girlsBoard'); board.innerHTML='';
+  players.slice().sort((a,b)=>(girlsScores[b.id]||0)-(girlsScores[a.id]||0)).forEach(p=>{
+    const row=document.createElement('div'); row.className='pl';
+    const name=document.createElement('span'); name.textContent=p.name+(p.id===myId?' (ti)':'');
+    const score=document.createElement('span'); score.className='tag2'; score.textContent=(girlsScores[p.id]||0)+' POENA';
+    row.append(name,score); board.appendChild(row);
+  });
+}
+function girlsReceive(m){
+  if(m.scores) girlsScores=m.scores;
+  if(m.item){
+    girlsHistory.push(m.item);
+    girlsAddMessage('TI',m.item.text,false);
+  }
+  if(m.answer){
+    girlsHistory.push(m.answer);
+    girlsAddMessage('DEVOJKE',m.answer.text,m.answer.point);
+  }
+  $('girlsStatus').textContent=m.status||'';
+  girlsBusy=false;
+  $('girlsSend').disabled=false;
+  $('girlsInput').disabled=false;
+  girlsRenderBoard();
+}
+async function girlsAsk(from,question){
+  const q=String(question||'').trim().slice(0,240);
+  if(!q) return;
+  if(girlsBusy){ sendTo(from,{t:'ganswer',status:'Sačekajte, još odgovaraju.',scores:girlsScores}); return; }
+  const normalized=q.toLocaleLowerCase('sr').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  if(!normalized||girlsSeen.has(normalized)){
+    sendTo(from,{t:'ganswer',status:'Ovo pitanje ste već postavili.',scores:girlsScores});
+    return;
+  }
+  girlsBusy=true;
+  girlsSeen.add(normalized);
+  const asker=players.find(p=>p.id===from);
+  const context=girlsHistory.slice(-12).map(x=>({role:x.who==='TI'?'user':'assistant',content:x.text}));
+  try{
+    const response=await fetch('/api/girls',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({question:q,history:context})
+    });
+    if(!response.ok) throw new Error('API '+response.status);
+    const result=await response.json();
+    const reply=String(result.reply||'Ne znam.').trim().slice(0,500);
+    const point=!!result.point&&reply.split(/\s+/).filter(Boolean).length>2;
+    const item={who:'TI',text:q,point:false,by:asker?.name||'Igrač'};
+    const answer={who:'DEVOJKE',text:reply,point};
+    girlsHistory.push(item,answer);
+    if(point) girlsScores[from]=(girlsScores[from]||0)+1;
+    const payload={t:'ganswer',item,answer,scores:girlsScores,status:point?'+1 POEN!':'Bez poena.'};
+    // Send the question and answer together to every player.
+    conns.forEach(c=>{ if(c.open) c.send(payload); });
+    handleGuest(payload);
+  }catch(err){
+    girlsSeen.delete(normalized);
+    sendTo(from,{t:'ganswer',status:'Ne mogu da ih dobijem. Proveri AI API podešavanje.',scores:girlsScores});
+  }finally{
+    girlsBusy=false;
+  }
+}
+function girlsSubmit(){
+  const input=$('girlsInput');
+  const q=input.value.trim();
+  if(!q||girlsBusy) return;
+  input.value='';
+  $('girlsStatus').textContent='Devojke razmišljaju...';
+  $('girlsSend').disabled=true;
+  $('girlsInput').disabled=true;
+  if(isHost) girlsAsk(myId,q);
+  else if(hostConn&&hostConn.open) hostConn.send({t:'gq',q});
+  else {
+    girlsBusy=false; $('girlsSend').disabled=false; $('girlsInput').disabled=false;
+    $('girlsStatus').textContent='Veza sa hostom je prekinuta.';
+  }
+}
+$('girlsSend').onclick=girlsSubmit;
+$('girlsInput').addEventListener('keydown',e=>{if(e.key==='Enter') girlsSubmit();});
 
 // ---------- klijent ----------
 function sendSub(step,data){
@@ -1218,6 +1371,9 @@ function handleGuest(m){
   else if(m.t==='like') applyLike(m.ci,m.k);
   else if(m.t==='nstate') handleNullState(m.s);
   else if(m.t==='bstart') bossStart();
+  else if(m.t==='gstart') girlsStart();
+  else if(m.t==='gstate') girlsRestore(m);
+  else if(m.t==='ganswer') girlsReceive(m);
   else if(m.t==='bline'){ if(!TURN) lelaSay(m.i); }
   else if(m.t==='bturn') bossTurnStart(m);
   else if(m.t==='bwatch') bossWatch(m);
